@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>안목</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+  VOICE   조용한 개인 화랑. 말은 짧게, 그림이 주인공.
+  IDEA    매일 밤 새로 찍히는 한 권의 미술 잡지: 제호, 표지 한 점, 넘기는 지면.
+  PICTURE 그날 첫 작품이 표지 전체를 채운다. 나머지는 지면 격자.
+  COLOUR  먹색 바탕(그림이 가장 잘 보이는 어둠), 한지빛 글자, 하트에만 주홍.
+  TYPE    제호·제목은 Noto Serif KR, 본문은 IBM Plex Sans KR.
+  LAYOUT  제호 → 표지 → 격자 → 더 보기. 폰에서는 한 줄.
+*/
+:root{--bg:#121110;--panel:#1b1a18;--line:#2c2a27;--ink:#ece6da;--dim:#a39c8f;--accent:#ff5a36;--stranger:#8fb8ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--stranger);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+
+/* 제호 */
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:28px 0 18px;border-bottom:1px solid var(--line)}
+.mast h1{margin:0;font:900 clamp(44px,7vw,76px)/1 "Noto Serif KR",serif;letter-spacing:-.02em}
+.issue{color:var(--dim);font-size:14px;margin-top:6px}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.nav button,.ghost{background:none;border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;font-size:14px;color:var(--dim)}
+.nav button[aria-current=true]{color:var(--ink);border-color:var(--ink)}
+.sync{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--line);display:inline-block}
+.sync.on i{background:#6fcf8f}.sync.err i{background:var(--accent)}
+
+/* 표지 */
+.cover{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);padding:28px 0 36px;border-bottom:1px solid var(--line)}
+.cover .pic{position:relative;aspect-ratio:1/1;max-height:76vh;width:100%;background:var(--panel);cursor:zoom-in;overflow:hidden;border:0;padding:0}
+.cover .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.cover .text{display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding-bottom:6px}
+.kicker{font-size:13px;color:var(--dim)}
+.cover h2{margin:0;font:700 clamp(30px,4vw,46px)/1.08 "Noto Serif KR",serif;text-wrap:balance}
+.by{color:var(--dim);font-size:15px}
+.by a{text-decoration:none;border-bottom:1px solid var(--line)}
+.note{font-size:17px;line-height:1.75;max-width:34em}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.heart{display:inline-flex;align-items:center;gap:8px;background:none;border:1px solid var(--line);border-radius:999px;padding:9px 16px;min-height:44px;font-size:14px}
+.heart svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.heart[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+.heart[aria-pressed=true] svg{fill:var(--accent)}
+.src{font-size:14px;color:var(--dim);text-decoration:none;padding:9px 4px;min-height:44px;display:inline-flex;align-items:center}
+.src:hover{color:var(--ink)}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--stranger);color:var(--stranger);border-radius:999px;padding:1px 9px;margin-right:6px}
+
+/* 지면 격자 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:36px 24px;padding:36px 0}
+.card{display:flex;flex-direction:column;gap:10px}
+.card .pic{aspect-ratio:1/1;background:var(--panel);border:0;padding:0;cursor:zoom-in;overflow:hidden;position:relative}
+.card .pic img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s ease}
+.card .pic:hover img{transform:scale(1.03)}
+.card h3{margin:0;font:700 19px/1.25 "Noto Serif KR",serif}
+.card .by{font-size:14px}
+.card .note{font-size:15px;line-height:1.65;color:#cfc8ba;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .heart{padding:6px 12px;min-height:40px}
+.mini{width:44px;height:44px;justify-content:center;padding:0!important}
+
+.more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 64px;text-align:center}
+.big{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 30px;font-weight:600;font-size:16px;min-height:52px}
+.big:disabled{opacity:.4;cursor:default}
+.hint{color:var(--dim);font-size:14px}
+.empty{padding:80px 0;text-align:center;color:var(--dim)}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--dim);font-size:13px}
+
+/* 크게 보기 */
+.lb{position:fixed;inset:0;background:rgba(8,8,7,.96);display:none;grid-template-columns:minmax(0,1fr) 360px;z-index:10}
+.lb.open{display:grid}
+.lb .stage{display:flex;align-items:center;justify-content:center;padding:24px;min-height:0}
+.lb .stage img{max-width:100%;max-height:100%;object-fit:contain}
+.lb aside{background:var(--panel);padding:28px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.lb h2{margin:0;font:700 28px/1.15 "Noto Serif KR",serif}
+.lb .note{font-size:16px}
+.lb .nav2{display:flex;gap:8px;margin-top:auto}
+.lb .close{position:absolute;top:12px;left:12px;background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:999px;width:44px;height:44px;font-size:20px}
+
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:520px;width:calc(100% - 32px);padding:24px}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{margin:0 0 8px;font:700 22px "Noto Serif KR",serif}
+dialog ol{padding-left:20px;color:#cfc8ba;font-size:15px}
+dialog input{width:100%;font:16px monospace;padding:12px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;margin:8px 0 14px}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+@media(max-width:860px){
+  .cover{grid-template-columns:1fr}
+  .lb{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  .lb aside{max-height:45vh}
+}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.card .pic img{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <h1>안목</h1>
+      <div class="issue" id="issue">불러오는 중…</div>
+    </div>
+    <div class="nav" role="tablist">
+      <button id="tab-now" aria-current="true">이번 호</button>
+      <button id="tab-hearts" aria-current="false">하트한 작품</button>
+      <button id="open-sync" class="sync" title="하트 동기화 설정"><i></i><span>동기화 꺼짐</span></button>
+    </div>
+  </header>
+
+  <main id="view"></main>
+
+  <footer>
+    그림은 모두 원작자의 것이에요. 이 페이지는 원본 사이트(ArtStation, 위키미디어 공용)에서 그림을 그대로 불러와 보여 줄 뿐이고, 작품마다 원본 링크를 달았어요.
+    매일 밤 12시에 새 작품이 들어와요. 하늘색 <span class="tag">낯선 작품</span>표시는 하트 취향 밖에서 일부러 섞은 작품이에요.
+  </footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="크게 보기">
+  <div class="stage"><img id="lb-img" alt="" referrerpolicy="no-referrer"></div>
+  <aside id="lb-info"></aside>
+  <button class="close" id="lb-close" aria-label="닫기">×</button>
+</div>
+
+<dialog id="sync">
+  <h2>하트 동기화</h2>
+  <p class="hint" style="text-align:left">하트를 GitHub 저장소에 저장해야 밤 12시 수집이 취향을 반영해요. 이 기기에서 처음 한 번만 하면 돼요. 토큰은 이 브라우저에만 저장돼요.</p>
+  <ol>
+    <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub 새 토큰 만들기</a>를 열어요.</li>
+    <li>이름은 아무거나, 만료일은 원하는 대로 정해요.</li>
+    <li>Repository access에서 <b>Only select repositories</b> → <b>art-magazine</b> 하나만 골라요.</li>
+    <li>Permissions → Repository permissions → <b>Contents</b>를 <b>Read and write</b>로 바꿔요.</li>
+    <li>Generate token을 누르고 나온 토큰을 아래에 붙여 넣어요.</li>
+  </ol>
+  <label for="token">토큰</label>
+  <input id="token" type="password" autocomplete="off" placeholder="github_pat_…">
+  <div class="row">
+    <button class="ghost" id="token-clear">이 기기에서 지우기</button>
+    <button class="ghost" id="token-cancel">닫기</button>
+    <button class="big" id="token-save">저장</button>
+  </div>
+</dialog>
+
+<script>
+{
+const REPO = "khb950404-creator/art-magazine";
+const HEARTS_PATH = "data/hearts.json";
+const BATCH = 12;
+
+// ---------- 저장 (이 브라우저) ----------
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
+};
+let pool = [];
+let seen = new Set(store.get("seen", []));
+let hearts = new Map(store.get("hearts", []).map((h) => [h.id, h.at]));
+let token = store.get("token", "");
+let view = location.hash === "#hearts" ? "hearts" : "now";
+let lbList = [], lbIndex = 0;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = (u) => (/^https:\/\//.test(u) ? esc(u) : "#");
+const heartIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+
+function formatDate(d) {
+  const [y, m, day] = d.split("-").map(Number);
+  return `${y}년 ${m}월 ${day}일`;
+}
+
+// ---------- 화면 ----------
+function unseen() {
+  // 최신 호부터, 같은 호 안에서는 Claude가 줄 세운 순서대로.
+  return pool.filter((p) => !seen.has(p.id)).sort((a, b) => b.issue - a.issue || pool.indexOf(a) - pool.indexOf(b));
+}
+
+function heartButton(item, compact) {
+  const on = hearts.has(item.id);
+  return `<button class="heart${compact ? " mini" : ""}" data-heart="${esc(item.id)}" aria-pressed="${on}" aria-label="${on ? "하트 취소" : "하트"}">${heartIcon}${compact ? "" : `<span>${on ? "하트함" : "하트"}</span>`}</button>`;
+}
+
+function byline(item) {
+  return `<a href="${safeUrl(item.artistUrl)}" target="_blank" rel="noopener">${esc(item.artist)}</a> · ${esc(item.channels.join(", "))}`;
+}
+
+function card(item, i) {
+  return `<article class="card">
+    <button class="pic" data-open="${i}" aria-label="${esc(item.title)} 크게 보기"><img src="${safeUrl(item.thumb)}" alt="${esc(item.title)}" loading="lazy" referrerpolicy="no-referrer"></button>
+    <div class="row"><h3>${item.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}${esc(item.title)}</h3>${heartButton(item, true)}</div>
+    <div class="by">${byline(item)}</div>
+    <p class="note" style="margin:0">${esc(item.note)}</p>
+  </article>`;
+}
+
+function render() {
+  $("tab-now").setAttribute("aria-current", view === "now");
+  $("tab-hearts").setAttribute("aria-current", view === "hearts");
+  const latest = pool.reduce((m, p) => (p.issue > m.issue ? p : m), pool[0] || { issue: 0, added: "" });
+  $("issue").textContent = pool.length ? `제${latest.issue}호 · ${formatDate(latest.added)} · 남은 새 작품 ${unseen().length}점` : "아직 실린 작품이 없어요";
+
+  if (view === "hearts") return renderHearts();
+
+  const list = unseen().slice(0, BATCH);
+  lbList = list;
+  if (!list.length) {
+    $("view").innerHTML = `<div class="empty"><p style="font:700 24px 'Noto Serif KR',serif;color:var(--ink)">오늘 분량을 다 봤어요.</p><p>밤 12시에 새 호가 들어와요. 그 전에 하트한 작품을 다시 둘러봐도 좋아요.</p></div>`;
+    return;
+  }
+  const [c, ...rest] = list;
+  $("view").innerHTML = `
+    <section class="cover">
+      <button class="pic" data-open="0" aria-label="${esc(c.title)} 크게 보기"><img src="${safeUrl(c.image)}" alt="${esc(c.title)}" referrerpolicy="no-referrer"></button>
+      <div class="text">
+        <div class="kicker">${c.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}표지 · 제${c.issue}호</div>
+        <h2>${esc(c.title)}</h2>
+        <div class="by">${byline(c)}</div>
+        <p class="note" style="margin:0">${esc(c.note)}</p>
+        <div class="actions">${heartButton(c)}<a class="src" href="${safeUrl(c.url)}" target="_blank" rel="noopener">원본 보기 ↗</a></div>
+      </div>
+    </section>
+    <section class="grid">${rest.map((item, i) => card(item, i + 1)).join("")}</section>
+    <div class="more">
+      <button class="big" id="next">다 봤어요, 새 작품 ${Math.min(BATCH, Math.max(unseen().length - list.length, 0))}점 더 보기</button>
+      <div class="hint">${unseen().length - list.length > 0 ? "지금 본 12점은 '본 작품'으로 넘어가요. 하트한 건 하트 탭에 남아요." : "이번이 남은 마지막 묶음이에요. 넘기면 밤 12시까지 기다려야 해요."}</div>
+    </div>`;
+  $("next").onclick = () => {
+    list.forEach((item) => seen.add(item.id));
+    store.set("seen", [...seen]);
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+}
+
+function renderHearts() {
+  const list = pool.filter((p) => hearts.has(p.id)).sort((a, b) => (hearts.get(b.id) || "").localeCompare(hearts.get(a.id) || ""));
+  lbList = list;
+  $("view").innerHTML = list.length
+    ? `<section class="grid">${list.map(card).join("")}</section>`
+    : `<div class="empty"><p>아직 하트한 작품이 없어요. 마음에 드는 그림에 하트를 누르면 여기에 모이고, 다음 호를 고를 때 반영돼요.</p></div>`;
+}
+
+// ---------- 크게 보기 ----------
+function openLightbox(i) {
+  lbIndex = i;
+  const item = lbList[i];
+  if (!item) return;
+  $("lb-img").src = item.image;
+  $("lb-img").alt = item.title;
+  $("lb-info").innerHTML = `
+    <div class="kicker">${item.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}제${item.issue}호 · ${i + 1} / ${lbList.length}</div>
+    <h2>${esc(item.title)}</h2>
+    <div class="by">${byline(item)}</div>
+    <p class="note" style="margin:0">${esc(item.note)}</p>
+    ${item.license ? `<div class="hint">이용 허락: ${esc(item.license)}</div>` : ""}
+    <div class="actions">${heartButton(item)}<a class="src" href="${safeUrl(item.url)}" target="_blank" rel="noopener">원본 보기 ↗</a></div>
+    <div class="nav2"><button class="ghost" id="lb-prev" ${i === 0 ? "disabled" : ""}>← 이전</button><button class="ghost" id="lb-next" ${i === lbList.length - 1 ? "disabled" : ""}>다음 →</button></div>`;
+  $("lb-prev").onclick = () => openLightbox(lbIndex - 1);
+  $("lb-next").onclick = () => openLightbox(lbIndex + 1);
+  $("lb").classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+function closeLightbox() {
+  $("lb").classList.remove("open");
+  document.body.style.overflow = "";
+}
+
+// ---------- 하트 ----------
+function toggleHeart(id) {
+  if (hearts.has(id)) hearts.delete(id);
+  else hearts.set(id, new Date().toISOString());
+  store.set("hearts", [...hearts].map(([id, at]) => ({ id, at })));
+  document.querySelectorAll(`[data-heart="${CSS.escape(id)}"]`).forEach((b) => {
+    const on = hearts.has(id);
+    b.setAttribute("aria-pressed", on);
+    b.setAttribute("aria-label", on ? "하트 취소" : "하트");
+    const label = b.querySelector("span");
+    if (label) label.textContent = on ? "하트함" : "하트";
+  });
+  queueSync();
+}
+
+// GitHub 저장소의 data/hearts.json 에 하트를 올린다. 여러 번 눌러도 마지막 상태 한 번만 올린다.
+let syncTimer = null, syncing = false;
+function setSyncState(state, text) {
+  const el = $("open-sync");
+  el.className = "sync" + (state ? " " + state : "");
+  el.querySelector("span").textContent = text;
+}
+function queueSync() {
+  if (!token) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushHearts, 1500);
+}
+async function api(method, body) {
+  const res = await fetch(`https://api.github.com/repos/${REPO}/contents/${HEARTS_PATH}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+const decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), (c) => c.charCodeAt(0)));
+const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+
+async function pullHearts() {
+  // 다른 기기에서 누른 하트도 합친다.
+  const file = await api("GET");
+  const remote = JSON.parse(decode(file.content)).hearts || [];
+  return { sha: file.sha, remote };
+}
+async function pushHearts() {
+  if (syncing) return queueSync();
+  syncing = true;
+  setSyncState("", "저장 중…");
+  try {
+    const { sha } = await pullHearts();
+    const content = JSON.stringify({ hearts: [...hearts].map(([id, at]) => ({ id, at })) }, null, 1) + "\n";
+    await api("PUT", { message: "하트 갱신", content: encode(content), sha });
+    setSyncState("on", "동기화 켜짐");
+  } catch (err) {
+    setSyncState("err", err.message === "401" ? "토큰 확인 필요" : "저장 실패, 다시 시도");
+    if (err.message === "409") queueSync();
+  } finally {
+    syncing = false;
+  }
+}
+
+async function loadHearts() {
+  if (token) {
+    try {
+      const { remote } = await pullHearts();
+      for (const h of remote) if (!hearts.has(h.id)) hearts.set(h.id, h.at);
+      setSyncState("on", "동기화 켜짐");
+      return;
+    } catch (err) {
+      setSyncState("err", err.message === "401" ? "토큰 확인 필요" : "불러오기 실패");
+    }
+  }
+  // 토큰이 없으면 공개된 파일에서 읽기만 한다.
+  try {
+    const remote = (await (await fetch(HEARTS_PATH, { cache: "no-store" })).json()).hearts || [];
+    for (const h of remote) if (!hearts.has(h.id)) hearts.set(h.id, h.at);
+  } catch {}
+}
+
+// ---------- 이벤트 ----------
+document.addEventListener("click", (e) => {
+  const heart = e.target.closest("[data-heart]");
+  if (heart) return toggleHeart(heart.dataset.heart);
+  const open = e.target.closest("[data-open]");
+  if (open) return openLightbox(Number(open.dataset.open));
+});
+$("lb-close").onclick = closeLightbox;
+$("lb").addEventListener("click", (e) => { if (e.target.classList.contains("stage")) closeLightbox(); });
+document.addEventListener("keydown", (e) => {
+  if (!$("lb").classList.contains("open")) return;
+  if (e.key === "Escape") closeLightbox();
+  if (e.key === "ArrowRight" && lbIndex < lbList.length - 1) openLightbox(lbIndex + 1);
+  if (e.key === "ArrowLeft" && lbIndex > 0) openLightbox(lbIndex - 1);
+});
+$("tab-now").onclick = () => { view = "now"; history.replaceState(null, "", "#"); render(); };
+$("tab-hearts").onclick = () => { view = "hearts"; location.hash = "hearts"; render(); };
+window.addEventListener("hashchange", () => { view = location.hash === "#hearts" ? "hearts" : "now"; render(); });
+
+$("open-sync").onclick = () => { $("token").value = token; $("sync").showModal(); };
+$("token-cancel").onclick = () => $("sync").close();
+$("token-clear").onclick = () => { token = ""; store.set("token", ""); setSyncState("", "동기화 꺼짐"); $("sync").close(); };
+$("token-save").onclick = async () => {
+  token = $("token").value.trim();
+  store.set("token", token);
+  $("sync").close();
+  if (!token) return setSyncState("", "동기화 꺼짐");
+  await loadHearts();
+  store.set("hearts", [...hearts].map(([id, at]) => ({ id, at })));
+  render();
+  queueSync();
+};
+
+// ---------- 시작 ----------
+(async () => {
+  try {
+    pool = await (await fetch("data/pool.json", { cache: "no-store" })).json();
+  } catch {
+    $("view").innerHTML = '<div class="empty">작품 목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.</div>';
+    return;
+  }
+  render();
+  await loadHearts();
+  store.set("hearts", [...hearts].map(([id, at]) => ({ id, at })));
+  render();
+})();
+}
+</script>
+</body>
+</html>
