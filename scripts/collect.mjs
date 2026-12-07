@@ -37,8 +37,9 @@ const CHANNELS = {
   104: "책 일러스트",
 };
 
-const PER_CHANNEL = 20;
-const COMMONS_COUNT = 30;
+const PER_CHANNEL = 30;
+const PAGES = 2;
+const COMMONS_COUNT = 80;
 const HEADERS = { "User-Agent": "Mozilla/5.0 (personal art magazine)" };
 
 // 이미 매거진에 실은 작품은 후보에서 뺀다.
@@ -62,15 +63,19 @@ function artstationImages(project) {
 
 async function collectArtStation() {
   const byId = new Map();
-  for (const [channelId, channelName] of Object.entries(CHANNELS)) {
+  // 채널마다 인기순 PAGES 쪽까지 받는다. 이미 실은 작품을 빼고도 하루 100점 넘게 고를 후보가 남게 하려는 것이다.
+  const jobs = Object.entries(CHANNELS).flatMap(([channelId, channelName]) =>
+    Array.from({ length: PAGES }, (_, i) => [channelId, channelName, i + 1]),
+  );
+  for (const [channelId, channelName, page] of jobs) {
     const url =
       `https://www.artstation.com/api/v2/community/channels/projects.json` +
-      `?channel_id=${channelId}&page=1&sorting=trending&dimension=all&per_page=${PER_CHANNEL}`;
+      `?channel_id=${channelId}&page=${page}&sorting=trending&dimension=all&per_page=${PER_CHANNEL}`;
     let list;
     try {
       list = (await getJson(url)).data;
     } catch (err) {
-      console.warn("채널 건너뜀:", channelName, err.message);
+      console.warn("채널 건너뜀:", channelName, page, err.message);
       continue;
     }
     for (const p of list) {

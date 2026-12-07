@@ -55,6 +55,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .src{font-size:14px;color:var(--dim);text-decoration:none;padding:9px 4px;min-height:44px;display:inline-flex;align-items:center}
 .src:hover{color:var(--ink)}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--stranger);color:var(--stranger);border-radius:999px;padding:1px 9px;margin-right:6px}
+.tag.reserve{border-color:var(--dim);color:var(--dim)}
 
 /* 지면 격자 */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:36px 24px;padding:36px 0}
@@ -121,7 +122,7 @@ dialog .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 
   <footer>
     그림은 모두 원작자의 것이에요. 이 페이지는 원본 사이트(ArtStation, 위키미디어 공용)에서 그림을 그대로 불러와 보여 줄 뿐이고, 작품마다 원본 링크를 달았어요.
-    매일 밤 12시에 새 작품이 들어와요. 하늘색 <span class="tag">낯선 작품</span>표시는 하트 취향 밖에서 일부러 섞은 작품이에요.
+    매일 밤 12시에 새 작품이 100점 넘게 들어와요. 하늘색 <span class="tag">낯선 작품</span>표시는 하트 취향 밖에서 일부러 섞은 작품이고, <span class="tag reserve">예비</span>는 정선 작품을 다 본 뒤에 나오는, 조사하다 모아 둔 작품이에요.
   </footer>
 </div>
 
@@ -180,8 +181,16 @@ function formatDate(d) {
 
 // ---------- 화면 ----------
 function unseen() {
-  // 최신 호부터, 같은 호 안에서는 Claude가 줄 세운 순서대로.
-  return pool.filter((p) => !seen.has(p.id)).sort((a, b) => b.issue - a.issue || pool.indexOf(a) - pool.indexOf(b));
+  // 정선 작품(최신 호부터)을 먼저, 그다음 예비 작품. 같은 묶음 안에서는 Claude가 줄 세운 순서대로.
+  const order = new Map(pool.map((p, i) => [p.id, i]));
+  const rank = (p) => (p.kind === "reserve" ? 1 : 0);
+  return pool.filter((p) => !seen.has(p.id)).sort((a, b) => rank(a) - rank(b) || b.issue - a.issue || order.get(a.id) - order.get(b.id));
+}
+
+// 새 작품을 다 봤을 때 '다음'을 누르면, 본 지 가장 오래된 작품부터 다시 꺼낸다.
+function replay() {
+  const byId = new Map(pool.map((p) => [p.id, p]));
+  return [...seen].map((id) => byId.get(id)).filter(Boolean);
 }
 
 function heartButton(item, compact) {
@@ -193,12 +202,21 @@ function byline(item) {
   return `<a href="${safeUrl(item.artistUrl)}" target="_blank" rel="noopener">${esc(item.artist)}</a> · ${esc(item.channels.join(", "))}`;
 }
 
+function tagFor(item) {
+  if (item.kind === "stranger") return '<span class="tag">낯선 작품</span>';
+  if (item.kind === "reserve") return '<span class="tag reserve">예비</span>';
+  return "";
+}
+function noteFor(item) {
+  return item.note ? esc(item.note) : '<span class="hint">조사하다 모아 둔 예비 작품이라 볼 점 설명은 없어요.</span>';
+}
+
 function card(item, i) {
   return `<article class="card">
     <button class="pic" data-open="${i}" aria-label="${esc(item.title)} 크게 보기"><img src="${safeUrl(item.thumb)}" alt="${esc(item.title)}" loading="lazy" referrerpolicy="no-referrer"></button>
-    <div class="row"><h3>${item.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}${esc(item.title)}</h3>${heartButton(item, true)}</div>
+    <div class="row"><h3>${tagFor(item)}${esc(item.title)}</h3>${heartButton(item, true)}</div>
     <div class="by">${byline(item)}</div>
-    <p class="note" style="margin:0">${esc(item.note)}</p>
+    <p class="note" style="margin:0">${noteFor(item)}</p>
   </article>`;
 }
 
@@ -206,35 +224,55 @@ function render() {
   $("tab-now").setAttribute("aria-current", view === "now");
   $("tab-hearts").setAttribute("aria-current", view === "hearts");
   const latest = pool.reduce((m, p) => (p.issue > m.issue ? p : m), pool[0] || { issue: 0, added: "" });
-  $("issue").textContent = pool.length ? `제${latest.issue}호 · ${formatDate(latest.added)} · 남은 새 작품 ${unseen().length}점` : "아직 실린 작품이 없어요";
+  const fresh = unseen();
+  const freshCurated = fresh.filter((p) => p.kind !== "reserve").length;
+  $("issue").textContent = pool.length
+    ? `제${latest.issue}호 · ${formatDate(latest.added)} · 남은 정선 작품 ${freshCurated}점 · 예비 ${fresh.length - freshCurated}점`
+    : "아직 실린 작품이 없어요";
 
   if (view === "hearts") return renderHearts();
 
-  const list = unseen().slice(0, BATCH);
+  // 안 본 작품이 있으면 그것부터, 다 봤으면 지난 작품을 다시 꺼낸다.
+  const replaying = fresh.length === 0;
+  const list = (replaying ? replay() : fresh).slice(0, BATCH);
   lbList = list;
   if (!list.length) {
-    $("view").innerHTML = `<div class="empty"><p style="font:700 24px 'Noto Serif KR',serif;color:var(--ink)">오늘 분량을 다 봤어요.</p><p>밤 12시에 새 호가 들어와요. 그 전에 하트한 작품을 다시 둘러봐도 좋아요.</p></div>`;
+    $("view").innerHTML = `<div class="empty"><p>아직 실린 작품이 없어요. 밤 12시에 첫 작품이 들어와요.</p></div>`;
     return;
+  }
+  const left = fresh.length - list.length;
+  let buttonText, hintText;
+  if (replaying) {
+    buttonText = "지난 작품 더 꺼내 보기";
+    hintText = "새 작품과 예비 작품을 다 봤어요. 지금은 본 지 오래된 작품부터 다시 꺼내 보여 줘요. 밤 12시에 새 호가 들어와요.";
+  } else if (left > 0) {
+    const nextIsReserve = fresh[list.length]?.kind === "reserve";
+    buttonText = nextIsReserve ? "다음 · 예비 작품 꺼내 보기" : `다음 · 새 작품 ${Math.min(BATCH, left)}점`;
+    hintText = nextIsReserve ? "정선 작품은 여기까지예요. 다음부터는 조사하다 모아 둔 예비 작품이 나와요." : "지금 본 12점은 '본 작품'으로 넘어가요. 하트한 건 하트 탭에 남아요.";
+  } else {
+    buttonText = "다음 · 지난 작품 다시 꺼내기";
+    hintText = "새 작품은 이번이 마지막 묶음이에요. 다음부터는 지난 작품을 다시 꺼내 보여 줘요.";
   }
   const [c, ...rest] = list;
   $("view").innerHTML = `
     <section class="cover">
       <button class="pic" data-open="0" aria-label="${esc(c.title)} 크게 보기"><img src="${safeUrl(c.image)}" alt="${esc(c.title)}" referrerpolicy="no-referrer"></button>
       <div class="text">
-        <div class="kicker">${c.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}표지 · 제${c.issue}호</div>
+        <div class="kicker">${tagFor(c)}${replaying ? "다시 보기" : "표지"} · 제${c.issue}호</div>
         <h2>${esc(c.title)}</h2>
         <div class="by">${byline(c)}</div>
-        <p class="note" style="margin:0">${esc(c.note)}</p>
+        <p class="note" style="margin:0">${noteFor(c)}</p>
         <div class="actions">${heartButton(c)}<a class="src" href="${safeUrl(c.url)}" target="_blank" rel="noopener">원본 보기 ↗</a></div>
       </div>
     </section>
     <section class="grid">${rest.map((item, i) => card(item, i + 1)).join("")}</section>
     <div class="more">
-      <button class="big" id="next">다 봤어요, 새 작품 ${Math.min(BATCH, Math.max(unseen().length - list.length, 0))}점 더 보기</button>
-      <div class="hint">${unseen().length - list.length > 0 ? "지금 본 12점은 '본 작품'으로 넘어가요. 하트한 건 하트 탭에 남아요." : "이번이 남은 마지막 묶음이에요. 넘기면 밤 12시까지 기다려야 해요."}</div>
+      <button class="big" id="next">${buttonText}</button>
+      <div class="hint">${hintText}</div>
     </div>`;
   $("next").onclick = () => {
-    list.forEach((item) => seen.add(item.id));
+    // 본 작품은 '본 순서' 맨 뒤로 보낸다. 다시 보기도 이렇게 돌아가며 순환한다.
+    list.forEach((item) => { seen.delete(item.id); seen.add(item.id); });
     store.set("seen", [...seen]);
     render();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -257,10 +295,10 @@ function openLightbox(i) {
   $("lb-img").src = item.image;
   $("lb-img").alt = item.title;
   $("lb-info").innerHTML = `
-    <div class="kicker">${item.kind === "stranger" ? '<span class="tag">낯선 작품</span>' : ""}제${item.issue}호 · ${i + 1} / ${lbList.length}</div>
+    <div class="kicker">${tagFor(item)}제${item.issue}호 · ${i + 1} / ${lbList.length}</div>
     <h2>${esc(item.title)}</h2>
     <div class="by">${byline(item)}</div>
-    <p class="note" style="margin:0">${esc(item.note)}</p>
+    <p class="note" style="margin:0">${noteFor(item)}</p>
     ${item.license ? `<div class="hint">이용 허락: ${esc(item.license)}</div>` : ""}
     <div class="actions">${heartButton(item)}<a class="src" href="${safeUrl(item.url)}" target="_blank" rel="noopener">원본 보기 ↗</a></div>
     <div class="nav2"><button class="ghost" id="lb-prev" ${i === 0 ? "disabled" : ""}>← 이전</button><button class="ghost" id="lb-next" ${i === lbList.length - 1 ? "disabled" : ""}>다음 →</button></div>`;
