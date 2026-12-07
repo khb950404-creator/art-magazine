@@ -498,6 +498,8 @@ $("token-save").onclick = async () => {
 
 // ---------- 시작 ----------
 (async () => {
+  // 토큰이 있으면 확인이 끝나기 전에도 '꺼짐'으로 보이지 않게 한다.
+  if (token) setSyncState("", "동기화 확인 중…");
   try {
     pool = await (await fetch("data/pool.json", { cache: "no-store" })).json();
   } catch {
