@@ -71,6 +71,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mini{width:44px;height:44px;justify-content:center;padding:0!important}
 
 .more{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0 64px;text-align:center}
+.divider{grid-column:1/-1;display:flex;align-items:center;gap:16px;color:var(--dim);font-size:14px;padding:8px 0}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.divider span{max-width:36em;text-align:center}
 .big{background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 30px;font-weight:600;font-size:16px;min-height:52px}
 .big:disabled{opacity:.4;cursor:default}
 .hint{color:var(--dim);font-size:14px}
@@ -231,31 +234,49 @@ function render() {
     : "아직 실린 작품이 없어요";
 
   if (view === "hearts") return renderHearts();
+  startFeed(fresh);
+}
 
-  // 안 본 작품이 있으면 그것부터, 다 봤으면 지난 작품을 다시 꺼낸다.
-  const replaying = fresh.length === 0;
-  const list = (replaying ? replay() : fresh).slice(0, BATCH);
-  lbList = list;
-  if (!list.length) {
+// ---------- 이어 보기 (스크롤하면 저절로 다음 작품이 붙는다) ----------
+// 순서: 안 본 정선 작품 → 안 본 예비 작품 → 다 보면 본 지 오래된 작품부터 다시.
+let feedQueue = [], feedPhase = "", replaying = false, loadMoreObserver = null, seenObserver = null, saveSeenTimer = null;
+
+function markSeen(id) {
+  // 본 작품은 '본 순서' 맨 뒤로 보낸다. 다시 보기는 이 순서대로 돌아간다.
+  seen.delete(id);
+  seen.add(id);
+  clearTimeout(saveSeenTimer);
+  saveSeenTimer = setTimeout(() => {
+    store.set("seen", [...seen]);
+    updateCount();
+  }, 800);
+}
+
+function updateCount() {
+  const latest = pool.reduce((m, p) => (p.issue > m.issue ? p : m), pool[0]);
+  const fresh = unseen();
+  const curated = fresh.filter((p) => p.kind !== "reserve").length;
+  $("issue").textContent = `제${latest.issue}호 · ${formatDate(latest.added)} · 남은 정선 작품 ${curated}점 · 예비 ${fresh.length - curated}점`;
+}
+
+function divider(text) {
+  return `<div class="divider"><span>${text}</span></div>`;
+}
+
+function startFeed(fresh) {
+  loadMoreObserver?.disconnect();
+  seenObserver?.disconnect();
+  replaying = fresh.length === 0;
+  feedQueue = replaying ? replay() : fresh;
+  if (!feedQueue.length) {
     $("view").innerHTML = `<div class="empty"><p>아직 실린 작품이 없어요. 밤 12시에 첫 작품이 들어와요.</p></div>`;
     return;
   }
-  const left = fresh.length - list.length;
-  let buttonText, hintText;
-  if (replaying) {
-    buttonText = "지난 작품 더 꺼내 보기";
-    hintText = "새 작품과 예비 작품을 다 봤어요. 지금은 본 지 오래된 작품부터 다시 꺼내 보여 줘요. 밤 12시에 새 호가 들어와요.";
-  } else if (left > 0) {
-    const nextIsReserve = fresh[list.length]?.kind === "reserve";
-    buttonText = nextIsReserve ? "다음 · 예비 작품 꺼내 보기" : `다음 · 새 작품 ${Math.min(BATCH, left)}점`;
-    hintText = nextIsReserve ? "정선 작품은 여기까지예요. 다음부터는 조사하다 모아 둔 예비 작품이 나와요." : "지금 본 12점은 '본 작품'으로 넘어가요. 하트한 건 하트 탭에 남아요.";
-  } else {
-    buttonText = "다음 · 지난 작품 다시 꺼내기";
-    hintText = "새 작품은 이번이 마지막 묶음이에요. 다음부터는 지난 작품을 다시 꺼내 보여 줘요.";
-  }
-  const [c, ...rest] = list;
+  const c = feedQueue.shift();
+  lbList = [c];
+  feedPhase = replaying ? "replay" : c.kind === "reserve" ? "reserve" : "curated";
   $("view").innerHTML = `
-    <section class="cover">
+    <section class="cover" data-seen="${esc(c.id)}">
       <button class="pic" data-open="0" aria-label="${esc(c.title)} 크게 보기"><img src="${safeUrl(c.image)}" alt="${esc(c.title)}" referrerpolicy="no-referrer"></button>
       <div class="text">
         <div class="kicker">${tagFor(c)}${replaying ? "다시 보기" : "표지"} · 제${c.issue}호</div>
@@ -265,19 +286,56 @@ function render() {
         <div class="actions">${heartButton(c)}<a class="src" href="${safeUrl(c.url)}" target="_blank" rel="noopener">원본 보기 ↗</a></div>
       </div>
     </section>
-    <section class="grid">${rest.map((item, i) => card(item, i + 1)).join("")}</section>
-    <div class="more">
-      <button class="big" id="next">${buttonText}</button>
-      <div class="hint">${hintText}</div>
-    </div>`;
-  $("next").onclick = () => {
-    // 본 작품은 '본 순서' 맨 뒤로 보낸다. 다시 보기도 이렇게 돌아가며 순환한다.
-    list.forEach((item) => { seen.delete(item.id); seen.add(item.id); });
-    store.set("seen", [...seen]);
-    render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+    ${replaying ? divider("새 작품과 예비 작품을 다 봤어요. 본 지 오래된 작품부터 다시 보여 줘요.") : ""}
+    <section class="grid" id="feed"></section>
+    <div class="more" id="sentinel"><div class="hint">스크롤하면 다음 작품이 이어서 나와요.</div></div>`;
+
+  // 화면에 절반 넘게 보인 작품을 '본 작품'으로 친다.
+  seenObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { markSeen(e.target.dataset.seen); seenObserver.unobserve(e.target); }
+  }, { threshold: 0.5 });
+  seenObserver.observe(document.querySelector(".cover"));
+
+  // 바닥에 가까워지면 12점씩 덧붙인다.
+  loadMoreObserver = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) appendBatch();
+  }, { rootMargin: "1200px 0px" });
+  loadMoreObserver.observe($("sentinel"));
+  appendBatch();
 }
+
+function appendBatch() {
+  if (!feedQueue.length) {
+    // 남은 게 없으면 본 지 오래된 작품부터 다시 채운다.
+    const shown = new Set(lbList.map((p) => p.id));
+    const again = replay().filter((p) => !shown.has(p.id));
+    feedQueue = again.length ? again : replay().length ? replay() : [...pool];
+    replaying = true;
+  }
+  let html = "";
+  const start = lbList.length;
+  for (const item of feedQueue.splice(0, BATCH)) {
+    const phase = replaying ? "replay" : item.kind === "reserve" ? "reserve" : "curated";
+    if (phase !== feedPhase) {
+      if (phase === "reserve") html += divider("정선 작품은 여기까지예요. 이제부터는 조사하다 모아 둔 예비 작품이에요.");
+      if (phase === "replay") html += divider("새 작품과 예비 작품을 다 봤어요. 본 지 오래된 작품부터 다시 보여 줘요.");
+      feedPhase = phase;
+    }
+    lbList.push(item);
+    html += card(item, lbList.length - 1);
+  }
+  $("feed").insertAdjacentHTML("beforeend", html);
+  $("feed").querySelectorAll(".card:not([data-seen])").forEach((el, i) => {
+    el.dataset.seen = lbList[start + i].id;
+    seenObserver.observe(el);
+  });
+  // 붙인 양이 적어 바닥이 아직 가까우면 감시자가 다시 알려 주지 않으니, 직접 한 번 더 붙인다.
+  requestAnimationFrame(() => {
+    const sentinel = $("sentinel");
+    if (sentinel && sentinel.getBoundingClientRect().top < innerHeight + 1200) appendBatch();
+  });
+}
+
 
 function renderHearts() {
   const list = pool.filter((p) => hearts.has(p.id)).sort((a, b) => (hearts.get(b.id) || "").localeCompare(hearts.get(a.id) || ""));
@@ -325,6 +383,18 @@ function toggleHeart(id) {
     if (label) label.textContent = on ? "하트함" : "하트";
   });
   queueSync();
+}
+
+// 불러온 하트를 화면의 버튼에 반영한다. 피드를 다시 그리지 않아 보던 자리가 유지된다.
+function refreshHearts() {
+  document.querySelectorAll("[data-heart]").forEach((b) => {
+    const on = hearts.has(b.dataset.heart);
+    b.setAttribute("aria-pressed", on);
+    b.setAttribute("aria-label", on ? "하트 취소" : "하트");
+    const label = b.querySelector("span");
+    if (label) label.textContent = on ? "하트함" : "하트";
+  });
+  if (view === "hearts") renderHearts();
 }
 
 // GitHub 저장소의 data/hearts.json 에 하트를 올린다. 여러 번 눌러도 마지막 상태 한 번만 올린다.
@@ -422,7 +492,7 @@ $("token-save").onclick = async () => {
   if (!token) return setSyncState("", "동기화 꺼짐");
   await loadHearts();
   store.set("hearts", [...hearts].map(([id, at]) => ({ id, at })));
-  render();
+  refreshHearts();
   queueSync();
 };
 
@@ -437,7 +507,7 @@ $("token-save").onclick = async () => {
   render();
   await loadHearts();
   store.set("hearts", [...hearts].map(([id, at]) => ({ id, at })));
-  render();
+  refreshHearts();
 })();
 }
 </script>
